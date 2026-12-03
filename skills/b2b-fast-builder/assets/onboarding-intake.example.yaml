@@ -120,7 +120,7 @@ steps:
         requiresSecureDestinationReady: true
       - label: "粘贴邮件发送密钥"
         type: "secure-input-if-available-otherwise-provider-dashboard"
-        destination: "cloudflare-pages-secret:RESEND_API_KEY"
+        destination: "cloudflare-runtime-secret:RESEND_API_KEY"
         environment: "production"
         requireEncrypt: true
         masked: true
@@ -128,7 +128,7 @@ steps:
         persistInLogs: false
         allowChatPaste: false
         expectedReply: "已保存"
-    agentVerification: "secret-presence-environment-redeploy-and-test"
+    agentVerification: "target-runtime-secret-presence-environment-redeploy-and-test"
 
   - id: "live-chat"
     title: "要不要增加网站在线聊天？"

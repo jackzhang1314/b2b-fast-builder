@@ -22,17 +22,19 @@ environment:
   toolSources: {} # 经核对的官方 URL
 resources:
   cloudflareAccountId: null
+  deploymentProvider: null # cloudflare-workers-static-assets | cloudflare-pages
+  workerName: null
   pagesProjectName: null
   d1DatabaseId: null
   sendingDomainId: null
   tidioProjectId: null
 secretReferences:
   - name: "RESEND_API_KEY"
-    destination: "cloudflare-pages"
+    destination: "cloudflare-runtime"
     environment: "production"
     presenceVerified: false
   - name: "TURNSTILE_SECRET_KEY"
-    destination: "cloudflare-pages"
+    destination: "cloudflare-runtime"
     environment: "production"
     presenceVerified: false
 steps:

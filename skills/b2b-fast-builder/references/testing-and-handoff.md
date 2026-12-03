@@ -14,7 +14,7 @@
 
 如果某个命令不存在，先读取项目 manifest 和规则，不凭名称安装替代工具。新增测试工具只在实现任务需要且属于用户范围时进行。
 
-任一环节失败立即终止；不得用 `|| true`、忽略 lint warning、跳过 route manifest 或先部署后补测。Cloudflare Pages 的 Build command 使用同一 `quality` 入口。
+任一环节失败立即终止；不得用 `|| true`、忽略 lint warning、跳过 route manifest 或先部署后补测。Workers Static Assets 发布命令和 Pages Build command 使用同一 `quality` 入口。
 
 ## 2. 静态 SEO
 
@@ -114,7 +114,7 @@
 ### local
 
 - 所有引用文件存在于构建产物。
-- 没有超出当前 Pages 限制的单文件。
+- 没有超出当前选中 Cloudflare 适配器限制的单文件。
 - 图片已压缩，列表页没有加载原始大图。
 - 部署后静态 URL 返回正确 content-type 和缓存头。
 

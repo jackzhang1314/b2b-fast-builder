@@ -16,7 +16,7 @@
 |---|---|---|
 | 设计、样板、全站静态页面 | 不需要云服务注册 | 本地构建、浏览器预览、明确标记的素材；表单尚未接通要说明 |
 | 样式已确认 | 上传客户真实资料，不是注册账号 | Agent 整理素材、替换正文，缺少部分不阻塞无关页面 |
-| 授权部署或需要线上 D1/Turnstile 测试 | Cloudflare 注册/授权 | 可以先写代码并做隔离测试；不假称线上询盘可用 |
+| 授权部署或需要线上 D1/Turnstile 测试 | Cloudflare 注册/授权，再由 Agent 选定 Workers Static Assets 或复用已有 Pages | 可以先写代码并做隔离测试；不假称线上询盘可用 |
 | 已选 R2 且准备实际上传 | 复用 Cloudflare 授权并核对 R2 权限 | 同一媒体 ID 使用本地预览映射；local 模式不建 R2 |
 | 准备接通真实询盘邮件 | Resend 账号、发信域验证与发送 Key | 页面/接口开发不依赖先取得 Key |
 | 用户已选 Tidio 且开始安装 | Tidio 注册和公开安装代码 | 提前只记录需求，未配置时不启用脚本 |
@@ -64,7 +64,7 @@ Agent 随后主动启动授权并解释“网站登录”和“允许当前工�
 - 远程/云端环境回调不可达时，当前版本支持则用 `wrangler login --device`，把本次工具生成的官方验证入口交给用户，用户在官方页面确认。设备授权不是要求用户把账号的短信/2FA 验证码发回来；授权链接与短码不写入进度文件。
 - 如果凭据存储、设备授权或 CLI 不可用，才引导最小权限 Token 写入平台安全环境或使用已授权连接器；不要强制用更多权限解决工具限制。
 
-核对当前版本的凭据存储方式，不能承诺所有环境默认加密。先前 Token 环境变量可能覆盖 OAuth 身份，先检查来源与账号，不打印值。只有认证成功且权限满足才配置 Pages、D1、Turnstile；R2 仅在已选 `r2` 模式时处理。
+核对当前版本的凭据存储方式，不能承诺所有环境默认加密。先前 Token 环境变量可能覆盖 OAuth 身份，先检查来源与账号，不打印值。只有认证成功且权限满足才配置已选 Worker/Pages、D1、Turnstile；R2 仅在已选 `r2` 模式时处理。
 
 DNS 接管、发信域验证和网站域名绑定按实际依赖推进，不强求同时完成。需切换 Nameserver 时，先备份/预览并获确认，再逐步告诉用户原购买平台的入口、两条真实 Nameserver 和“改好后回复已修改”；Agent 自己查询生效状态。
 
@@ -84,7 +84,7 @@ Domain Connect 只授权验证记录配置，不代表当前 Agent 已获得 Clo
 
 按 [账号与域名接入](account-and-domain-onboarding.md) 提供真实名称、Sending access、指定域名和 Secret 位置。先确认安全输入渠道可用，再引导创建一次性可见的 Key；不要先生成后让用户无处保存。
 
-- 有真正不进对话/日志的安全输入，直接写目标 Secret；没有则默认带用户去 Cloudflare 项目 `Settings → Variables and Secrets → Add`，名称 `RESEND_API_KEY`、选择 Encrypt、保存到指定环境。具体入口以当前界面为准。
+- 有真正不进对话/日志的安全输入，直接写目标 Secret；没有则默认带用户去已选 Worker 或 Pages 项目的 Variables and Secrets 入口，名称 `RESEND_API_KEY`、选择加密保存到指定环境。具体入口以当前界面为准。
 - `resend login` 是保存 API Key，不是浏览器 OAuth。它不是网站发信的必要步骤；不要为省几次点击要求长期 Full access。临时账号管理凭据与网站的 Sending access Key 分开。
 - 用户保存后由 Agent 检查 Secret 名称与环境、配置 D1 Binding、发件人/收件人、Reply-To、Turnstile 和感谢页；Secret 更新后重新部署再测试，不读取或输出其值。
 
@@ -110,4 +110,4 @@ Domain Connect 只授权验证记录配置，不代表当前 Agent 已获得 Clo
 - 正式上线须满足对应域名策略、询盘闭环与安全门禁；聊天只有用户选启用时才验收。`skipped` 只用于用户跳过的可选项或确实不适用项，不能用来跳过必要的询盘验证。域名未生效/用户未验证收件可继续其他安全工作，但交付写“页面完成，邮件/域名待验证”，不是“全部上线”。
 - Skill 只规定 Agent 的流程，不自带授权弹窗或安全输入 UI。宿主没有相应能力时提供官方链接和逐步引导，不能假设 Codex、WorkBuddy、Claude Code 的能力相同。
 
-官方认证与接入依据（2026-09-04 核对，执行时复核）：[Wrangler 认证](https://developers.cloudflare.com/workers/wrangler/commands/general/)、[Resend CLI](https://resend.com/docs/cli)、[Resend Cloudflare 验证](https://resend.com/docs/knowledge-base/cloudflare)、[Pages Secret](https://developers.cloudflare.com/pages/functions/bindings/#secrets)。
+官方认证与接入依据（2026-09-06 核对，执行时复核）：[Wrangler 认证](https://developers.cloudflare.com/workers/wrangler/commands/general/)、[Workers Secret](https://developers.cloudflare.com/workers/configuration/secrets/)、[Pages Secret](https://developers.cloudflare.com/pages/functions/bindings/#secrets)、[Resend CLI](https://resend.com/docs/cli)、[Resend Cloudflare 验证](https://resend.com/docs/knowledge-base/cloudflare)。

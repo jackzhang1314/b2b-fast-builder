@@ -3,7 +3,7 @@ name: b2b-fast-builder
 description: >-
   极速规划、构建、部署或审计以 Google 自然流量和询盘为目标的静态外贸 B2B 网站。
   默认使用 Vite、React 与 TypeScript 在构建时为每个网址预生成完整 HTML，并配合
-  Cloudflare Pages、Pages Functions、D1 与 Resend，
+  Cloudflare Workers Static Assets（新项目默认）或 Cloudflare Pages（存量兼容）、D1 与 Resend，
   支持图片随站部署或使用 R2 两种媒体模式。需要 CMS、草稿发布、前台编辑或复杂内容运营时改用 b2b-builder。
 ---
 
@@ -20,7 +20,7 @@ description: >-
 - 新建或改造无 CMS 的外贸 B2B 静态站。
 - 快速制作单站、国家站、小语种站或 SEO 专题站。
 - 业务内容由文件、结构化数据或代码维护，更新后允许重新构建部署。
-- 询盘通过 Pages Function 接收，D1 保存，Resend 通知。
+- 询盘通过 Cloudflare Worker 或 Pages Function 接收，D1 保存，Resend 通知。
 
 改用 `$b2b-builder` skill：
 
@@ -37,7 +37,7 @@ description: >-
 - 新建/改版的视觉方向、参考拆解、设计记忆、图片策略、Tailwind v4 与组件选择：读 [前端设计系统](references/frontend-design-system.md)。
 - 样式确认后收集公司/产品资料、准备预览图片、替换素材或检查发布真实性：读 [客户资料与素材交接](references/content-and-asset-handoff.md)。必须主动收集，不等客户追问如何换成自己的内容。
 - 设置 typecheck、lint、test、build、静态 SEO 检查和部署拦截：读 [自动化质量闸门](references/automated-quality-gate.md)。
-- 使用 Cloudflare Pages、D1、Resend、Turnstile、R2、Wrangler、域名或部署：读 [Cloudflare 运行与部署](references/cloudflare-runtime-and-deployment.md)，核对当前官方参数；可用时按需调用 `$cloudflare`。
+- 使用 Cloudflare Workers Static Assets、Pages、D1、Resend、Turnstile、R2、Wrangler、域名或部署：读 [Cloudflare 运行与部署](references/cloudflare-runtime-and-deployment.md)，核对当前官方参数；可用时按需调用 `$cloudflare`。
 - 页面建好后接着带小白上线、自动补齐工具、分轮注册授权或中断续接：读 [主动引导上线](references/guided-launch.md)。完整建站任务必须主动触发，不等用户提醒配置邮箱和聊天。
 - 首次接入 Cloudflare、迁移 DNS、注册 Resend、验证发信域名或创建 API Key：读 [账号与域名接入](references/account-and-domain-onboarding.md)。
 - 用户需要即时聊天、Tidio 注册引导、安装脚本、隐私配置或聊天验收：读 [Tidio 即时聊天接入](references/tidio-live-chat.md)。
@@ -55,7 +55,7 @@ description: >-
 6. **媒体模式必须显式选择。** 默认 `local`；多站共享素材、大文件或用户明确要求时使用 `r2`。两种模式不能在同一批资源中无规则混用。
 7. **不伪造证据。** 客户、认证、产能、交期、案例、效果数字和出口国家必须可核验；占位内容必须标记并保持 `noindex`。
 8. **参考获客逻辑，不复制品牌表达。** 对标网站用于研究信息顺序、关键词覆盖、页面结构和转化路径，不逐像素复制 Logo、文案、摄影或专有设计。
-9. **Secret 不进入前端和仓库。** Resend、Turnstile、Cloudflare Token 只进入安全环境或 Pages Secret。
+9. **Secret 不进入前端和仓库。** Resend、Turnstile、Cloudflare Token 只进入安全环境或目标 Cloudflare 运行时 Secret。
 10. **创建资源不等于获准上线。** 只读规划不创建云资源；部署、域名切换、生产写入必须属于用户明确要求的范围。
 11. **客户拥有基础设施。** 域名注册商、Cloudflare、Resend 和生产仓库默认使用客户自己的账号；服务商不得把续费、DNS、发信能力或源代码锁在自己的账号里。
 12. **把技术复杂度留给 Agent。** 只在当前步骤需要时检查和补齐必要工具、引导注册授权，不开场派发账号清单。普通资料可在聊天收集，登录优先浏览器授权。Secret 只进真正不写入对话/日志的安全渠道；宿主没有安全输入时带用户去官方 Secret 页面保存，不能虚构安全输入框。
@@ -69,11 +69,12 @@ description: >-
 - **样式层默认使用 Tailwind CSS v4 与 `@tailwindcss/vite`，并强制使用语义 Token。** `bg-primary`、`text-muted-foreground` 等语义类表达用途，不在业务组件里散落 `bg-blue-500`、十六进制品牌色或任意阴影。
 - **shadcn 选择性使用，不默认全量安装。** 表单、按钮、弹层、折叠和无障碍交互优先复用所需组件；营销区块、产品卡和页面模板按项目视觉方向组合。只添加实际使用的源码组件，避免给纯静态页面带来无用客户端 JavaScript。
 - **默认不安装 Next.js。** 本方案不需要 Next.js 服务端、App Router、Server Actions、ISR 或图片服务。只有现有项目已经使用 Next.js 且静态导出合格，或用户明确要求 Next.js 时才保留；不得为了框架名重写项目。
+- **新项目默认使用 Cloudflare Workers Static Assets。** 已有 Pages 项目沿用原部署。产品页与图片从 `dist/` 直接返回，`/api/*` 优先运行 Worker。处理未匹配的页面或文件时使用静态资源的 404。
 - 构建产物默认写入 `dist/`。`/products/example/` 应对应 `dist/products/example/index.html`；不得只输出一个 `index.html` 再用 SPA fallback 承接所有网址。
 - 默认把 React 当作构建期组件系统，不把整套 React 运行时无条件发送到浏览器。导航、折叠和询盘表单优先使用原生 HTML、CSS 与少量渐进增强脚本；确实需要状态交互时才对局部组件 hydration。
 - 现有项目先读取 `package.json`、lockfile、构建配置和输出目录，不为换技术栈而重写可用项目。
 - 可以使用 hydration 保留菜单、筛选和表单交互，但核心内容必须已存在于初始 HTML。
-- Pages Function 默认只匹配 `/api/*`；静态页面和静态资源不应无故调用 Function。
+- 旧项目若在站点契约中指定 `cloudflare-pages`，或已配置 Pages 项目和绑定，继续使用 Pages Functions 处理 `/api/*`。
 - 多语言优先根据国家/语言策略选择独立域名、子域名或子目录；每种语言生成独立 HTML、canonical 与正确的 hreflang。
 - 外部 Skill 是可选增强，不是导入本目录后的硬依赖。视觉阶段可参考 `$frontend-design`；React 或 shadcn 实现可按需参考已安装的对应 Skill。缺失时使用本包参考与当前官方文档；必要的部署工具/官方 Skill 按主动引导上线中的规则补齐，不批量安装无关 Skill、Hooks 或付费设计工具。
 - 外部建议须适配本项目的静态 HTML、真实证据与询盘边界；不得照搬 SPA 入口、把核心目录改成仅客户端加载，或为了视觉效果换框架。技术事实以项目版本和官方文档为准，具体适配见 [前端设计系统](references/frontend-design-system.md)。
@@ -129,7 +130,7 @@ Tidio 的聊天记录留在客户自己的 Tidio Inbox。除非用户另行要�
 
 ### 6. 执行媒体模式
 
-- `local`：压缩、命名并写入静态资源目录，随 Pages 构建发布。
+- `local`：压缩、命名并写入静态资源目录，随当前 Cloudflare 静态托管适配器发布。
 - `r2`：每个客户/品牌使用独立 Bucket 或明确命名空间；Agent 上传资源，生产 URL 使用客户控制的自定义域名。R2 只做媒体层，不把本方案升级成 CMS。
 
 即使最终选 R2，设计阶段也可用同一媒体 ID 的本地预览资源；真正上传时才引导 Cloudflare 授权。正式构建统一使用已确认模式，不混入临时预览地址。
@@ -138,7 +139,7 @@ Tidio 的聊天记录留在客户自己的 Tidio Inbox。除非用户另行要�
 
 ### 7. 验证和部署
 
-首次上线按 [主动引导上线](references/guided-launch.md) 分轮接通 Cloudflare、Resend 与用户选择的聊天，记录接入进度。技术细节按 [账号与域名接入](references/account-and-domain-onboarding.md) 执行，不能只发一份注册清单后停止。按 [自动化质量闸门](references/automated-quality-gate.md) 将 typecheck、lint、test、build 和必须传入 route manifest 的静态验证串成一个命令。Cloudflare Pages 的 Build command 和人工部署命令都必须先运行该闸门；不允许绕过。浏览器验证桌面、手机、导航、404、询盘成功/失败和真实内容；部署后再从匿名网络完成一次端到端 smoke。
+首次上线按 [主动引导上线](references/guided-launch.md) 分轮接通 Cloudflare、Resend 与用户选择的聊天，记录接入进度。技术细节按 [账号与域名接入](references/account-and-domain-onboarding.md) 执行，每轮只让小白完成一个动作。按 [自动化质量闸门](references/automated-quality-gate.md) 将 typecheck、lint、test、build 和必须传入 route manifest 的静态验证串成一个命令。任何 Cloudflare 适配器的发布命令都必须先运行该闸门；不允许绕过。浏览器验证桌面、手机、导航、404、询盘成功/失败和真实内容；部署后再从匿名网络完成一次端到端 smoke。
 
 启用 Tidio 时，质量闸门还必须验证目标 HTML 都且只包含一个客户 Public Key loader；生产 smoke 发送唯一前缀测试消息并由客户在 Tidio Inbox 回读，同时重测启用后的 PageSpeed。
 
@@ -157,13 +158,13 @@ Tidio 的聊天记录留在客户自己的 Tidio Inbox。除非用户另行要�
 切换到 `r2` 的信号：
 
 - 同一品牌的多个域名或小语种站共用素材。
-- PDF、视频或单个大文件接近 Pages 限制。
-- 静态文件数量接近当前 Pages 计划限制。
+- PDF、视频或单个大文件接近已选 Cloudflare 托管适配器限制。
+- 静态文件数量接近当前托管计划限制。
 - 用户明确要求媒体与部署包解耦。
 
 ### `r2`：共享媒体模式
 
-适用于多站共享和大型资源。Agent 可通过 Wrangler 创建 Bucket、上传对象并配置 Pages；首次仍需要用户完成 Cloudflare OAuth 或提供最小权限 Token。生产环境使用自定义媒体域名，不使用 `r2.dev`。
+适用于多站共享和大型资源。Agent 可通过 Wrangler 创建 Bucket、上传对象并配置已选 Cloudflare 部署适配器；首次仍需要用户完成 Cloudflare OAuth 或提供最小权限 Token。生产环境使用自定义媒体域名，不使用 `r2.dev`。
 
 如果用户只是想在后台实时上传产品和图片，应停止扩展极速版，重新评估完整 `$b2b-builder`，而不是在本 Skill 中偷偷造半套 CMS。
 

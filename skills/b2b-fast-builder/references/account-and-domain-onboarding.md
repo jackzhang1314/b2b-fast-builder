@@ -15,7 +15,7 @@
         ↓
 Nameserver 指向 Cloudflare
         ↓
-Cloudflare 统一管理 DNS、Pages 域名与 SSL
+Cloudflare 统一管理 DNS、网站域名与 SSL
         ↓
 Resend 的验证记录也写入 Cloudflare DNS
 ```
@@ -25,10 +25,10 @@ Resend 的验证记录也写入 Cloudflare DNS
 以下情况不要强制迁移整站 DNS：
 
 - 客户有 IT 团队、企业级 DNS、复杂邮件系统或合规限制。
-- 只能发布一个子域名，且现有 DNS 提供商允许添加指向 Pages 的 CNAME。
+- 只能发布一个子域名，且现有 DNS 提供商允许按目标 Worker 或 Pages 的官方流程配置。
 - 用户明确要求保留现有权威 DNS。
 
-Cloudflare Pages 的根域名接入通常要求该域名成为同一 Cloudflare 账号中的 Zone；外部 DNS 可用子域名 CNAME，但自动化会分散到两个平台。
+Workers 自定义域名要求该域名位于目标账号的有效 Cloudflare Zone。已有 Pages 站若使用外部 DNS 的子域名，可以先在 Pages 项目关联域名，再按指示设置 CNAME。客户需保留外部 DNS 时，先核对适用方式和现有邮件记录，再决定正式域名接入。[Workers 自定义域名](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) · [Pages 自定义域名](https://developers.cloudflare.com/pages/configuration/custom-domains/)
 
 ## 2. 客户看到的四步
 
@@ -87,7 +87,7 @@ Cloudflare Pages 的根域名接入通常要求该域名成为同一 Cloudflare 
 6. 用户登录原域名注册商，把 Nameserver 替换成 Cloudflare 给出的两条。这一步只有在注册商 API 已单独授权时才能由 Agent 自动完成。
 7. 等 Cloudflare Zone 变为 Active，逐项验证网站、企业邮箱和关键子域名。
 8. 在 Cloudflare 重新启用 DNSSEC，并按要求把 DS 信息写回注册商。
-9. 通过 Pages 项目的 Custom domains 流程绑定根域名和 `www`，不要只手工添加 CNAME 而跳过 Pages 关联。
+9. 通过已选 Worker 或 Pages 的 Custom Domains 官方流程绑定根域名和 `www`，不要只手工写解析而跳过项目关联。
 
 切换 Nameserver 属于生产变更。执行前保存旧 Nameserver、完整 DNS 导出和回滚步骤；目标域名不清楚时停止。
 
@@ -101,31 +101,31 @@ Cloudflare Pages 的根域名接入通常要求该域名成为同一 Cloudflare 
 4. 如果域名已由 Cloudflare 管理，优先点击 Resend 的 **Sign in to Cloudflare**，由 Domain Connect 自动写入验证记录；用户在浏览器中确认授权即可。
 5. 等待发信状态变为 Verified。自动验证失败时，再逐条核对 Resend 返回的 SPF、DKIM 和 MX 记录；DMARC 在基础验证后按业务策略补充。
 6. 先确定安全保存渠道，再创建生产 API Key：Agent 给出项目名加环境名，权限选择 **Sending access**，并限制到刚验证的发信域名。Key 只显示一次。登录 Resend 不是给 Agent API 授权；不要求所有用户额外安装或登录 Resend CLI。
-7. 默认打开目标 Cloudflare Pages 项目的 `Settings → Variables and Secrets → Add`，选择正确环境，名称 `RESEND_API_KEY`、选择 **Encrypt**、保存；入口以当前界面为准。用户只回“已保存”。若宿主有不进对话/日志的安全输入，则由 Agent 直接写入。CLI 路径使用 Pages 专用 `wrangler pages secret put RESEND_API_KEY --project-name <实际项目名>`，仅在用户能直接安全输入或已有安全凭据注入时使用；不使用 Worker 的同名命令冒充 Pages 配置。
+7. 默认打开目标 Worker 或 Pages 项目当前官方的 Variables and Secrets 入口，选择正确环境，名称 `RESEND_API_KEY`、选择加密保存；入口以当前界面为准。用户只回“已保存”。若宿主有不进对话/日志的安全输入，则由 Agent 直接写入。CLI 路径必须区分适配器：Worker 使用当前 `wrangler secret put`，Pages 使用 `wrangler pages secret put ... --project-name <实际项目名>`；先检查 `--help`，不用另一种适配器的命令冒充成功。
 8. 确认发件人名称、From 地址和收件地址。Resend 验证域名后不要求额外创建 sender，但 From 必须使用已验证域名；建议使用真实可接收回复的地址。
 
 ### Agent 接着完成
 
-1. 在 Pages Function 中读取 `RESEND_API_KEY`，配置 `FROM_EMAIL`、`TO_EMAIL` 和经过校验的 `Reply-To`。
+1. 在 Worker 或 Pages Function 中读取 `RESEND_API_KEY`，配置 `FROM_EMAIL`、`TO_EMAIL` 和经过校验的 `Reply-To`。
 2. 发件地址可使用 `Website Inquiry <lead@notify.example.com>`；访客邮箱只作为经过校验的 Reply-To，不能作为 From。
 3. 核对 production/preview 的 Secret 和 D1 Binding；保存 Secret 后触发使用该配置的新部署，再发送测试询盘。确认 D1 先入库、Resend 返回发送 ID、真实收件箱收到邮件、回复目标正确，并完成 `/thank-you/` 跳转。发送成功不等于进了用户收件箱，必须让用户回读。
 4. 记录发信域名、Key 名称和 Secret 名称，不记录 Key 的值。
 
 Resend 默认测试域只能把测试邮件发到该 Resend 账号自己的邮箱。正式向其他收件人发信前，必须验证客户自己的域名并把 From 改为该域名。
 
-如遇账号待审核、发送限制或域名未验证，记录实际状态并给出一个下一步，不自动买套餐或反复试发。域名验证自动化见 [Resend 官方 Cloudflare 指南](https://resend.com/docs/knowledge-base/cloudflare)；密钥权限见 [创建 API Key](https://resend.com/docs/api-reference/api-keys/create-api-key)，Secret 生效顺序见 [Pages Secret](https://developers.cloudflare.com/pages/functions/bindings/#secrets)。
+如遇账号待审核、发送限制或域名未验证，记录实际状态并给出一个下一步，不自动买套餐或反复试发。域名验证自动化见 [Resend 官方 Cloudflare 指南](https://resend.com/docs/knowledge-base/cloudflare)；密钥权限见 [创建 API Key](https://resend.com/docs/api-reference/api-keys/create-api-key)，Secret 命令与生效顺序按已选 Worker/Pages 官方文档执行。
 
 ## 7. 自动化边界
 
 用户完成一次身份与所有权确认后，Agent 可以自动：
 
-- 用 Cloudflare API 创建或读取 Zone、Pages 项目和自定义域名。
-- 用 Cloudflare API 写入 Pages、Resend、DKIM、SPF、DMARC 和其他 DNS 记录。
-- 触发并检查 Resend 域名验证、保存 Pages Secret、部署网站并运行 smoke test。
+- 用 Cloudflare API 创建或读取 Zone、Worker/Pages 项目和自定义域名。
+- 用 Cloudflare API 写入已授权的网站、Resend、DKIM、SPF、DMARC 和其他 DNS 记录。
+- 触发并检查 Resend 域名验证、保存目标运行时 Secret、部署网站并运行 smoke test。
 - 生成客户只需操作一次的 Nameserver 清单和核对说明。
 - 根据客户提供的 DNS 导出或截图整理记录，先生成变更预览，经确认后再写入 Cloudflare。
 
-需要的授权按最小权限拆分：Pages 使用账号级 Pages Edit；DNS 记录使用目标 Zone 的 DNS Write/Read；创建 Zone 还需要 Zone Edit。Wrangler 主要管理开发平台资源，通用 DNS 记录自动化使用 Cloudflare REST API 或受控 IaC。
+需要的授权按最小权限拆分：根据 Worker 或 Pages 适配器只授予所需编辑权限；DNS 记录使用目标 Zone 的 DNS Write/Read；创建 Zone 还需要 Zone Edit。Wrangler 主要管理开发平台资源，通用 DNS 记录自动化使用 Cloudflare REST API 或受控 IaC。
 
 Agent 不能在没有额外授权时自动：
 

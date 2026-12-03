@@ -1,6 +1,6 @@
 # 自动化质量闸门
 
-用于新建项目、修改页面、更新内容和 Cloudflare Pages 部署。目标是让“每个网址都是完整静态 HTML”成为程序闸门，而不是靠 Agent 记忆。
+用于新建项目、修改页面、更新内容和 Cloudflare Workers Static Assets/Pages 部署。目标是让“每个网址都是完整静态 HTML”成为程序闸门，而不是靠 Agent 记忆。
 
 ## 1. 唯一流水线
 
@@ -33,7 +33,7 @@ typecheck
     "validate:static": "node scripts/validate-static-output.mjs dist routes.json",
     "validate:integrations": "node scripts/validate-tidio-output.mjs dist routes.json tidio.json",
     "quality": "npm run typecheck && npm run lint && npm run test --if-present && npm run build && npm run validate:static && npm run validate:integrations",
-    "deploy": "npm run quality && wrangler pages deploy dist"
+    "deploy": "npm run quality && wrangler deploy"
   }
 }
 ```
@@ -42,6 +42,7 @@ typecheck
 - 将本 Skill 的 `scripts/validate-tidio-output.mjs` 和 [Tidio 配置示例](../assets/tidio-config.example.json) 一并复制到项目；即使未启用 Tidio，也检查构建产物没有误装示例或其他客户的 loader。
 - `build` 必须清理并重建 `dist`，防止已删除路由的旧 HTML 残留。
 - `routes.json`、sitemap 和导航 URL 必须来自同一 route resolver，不维护三份独立清单。
+- 新站按上例使用 `npm run deploy`。存量 Pages 项目沿用原发布入口，命令为 `npm run quality && wrangler pages deploy dist`，项目名取已有配置或显式传给 `--project-name`。
 - 项目没有测试脚本时可由 `--if-present` 跳过；typecheck、lint、build 和 validate:static 不得跳过。
 - 项目启用 Tidio 时，测试必须读取同一 route manifest 和 live-chat 配置，验证目标 HTML 中客户 loader 恰好出现一次；不得只检查 `dist/index.html`。
 
@@ -60,7 +61,13 @@ typecheck
 - sitemap 不含 noindex 页、未生成页、相对 URL、query/hash 或重复 URL。
 - `robots.txt`、`sitemap.xml` 和 `404.html` 存在。
 
-## 4. Cloudflare Pages 拦截
+## 4. Cloudflare 部署拦截
+
+### Workers Static Assets（新项目默认）
+
+使用[静态路由配置](static-seo-contract.md)。本地用 `wrangler deploy --dry-run` 检查打包，再用 `wrangler dev --local` 核对产品页、询盘接口和真实 404。发布入口先执行 `quality`，通过后才执行 `wrangler deploy`。
+
+### Pages（存量兼容）
 
 使用 Git 集成时：
 
@@ -71,7 +78,7 @@ Build output directory: dist
 
 Cloudflare Pages 以 Build command 的退出码判定构建成功或失败。所以 `quality` 必须保留原始错误码，禁止 `|| true`、错误吞掉和无条件退出 0。
 
-使用 Wrangler 直接上传时，只允许通过项目 `deploy` 脚本或先显式完成 `quality`。不把裸 `wrangler pages deploy dist` 当作常规交付命令。
+直接上传时也使用项目已配置的发布入口，确保 `quality` 失败会阻止 Wrangler 上传。
 
 ## 5. 本地与上线后复核
 

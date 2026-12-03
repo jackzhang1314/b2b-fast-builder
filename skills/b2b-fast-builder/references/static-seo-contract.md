@@ -43,7 +43,7 @@ dist/
 - React：只作为类型安全、可复用的构建期页面组件层。
 - React 服务端渲染能力：由构建脚本遍历 route manifest，将页面和完整文档模板渲染为 HTML 字符串。
 - 文件生成器：把 `/a/b/` 写到 `dist/a/b/index.html`，同时确定性生成 metadata、canonical、hreflang、sitemap、robots 与 404。
-- Cloudflare Pages：直接托管 `dist/`；Pages Functions 仅处理 `/api/*`。
+- 新项目使用 Workers Static Assets 托管 `dist/`，`/api/*` 优先进入 Worker。已有 Pages 项目使用 Pages Functions。
 
 默认不引入 Next.js、SSR 服务器或全站客户端路由。不能因为项目使用 React，就退化成只有一个空壳 `index.html` 的 Vite SPA。
 
@@ -104,9 +104,29 @@ content/
 - 独立域名、子域名和子目录均可，但 route manifest 必须记录市场、语言、canonical host 和对应页面集合。
 - 同一产品图片可复用；页面正文、metadata 与买家任务不能只靠图片区分。
 
-## 7. Pages 路由边界
+## 7. Cloudflare 路由边界
 
-Pages Function 默认只服务 API。构建产物中显式生成 `_routes.json`，把静态文件排除在 Function 调用之外；具体语法以当前 Cloudflare 官方文档为准。
+新项目用 `assets.directory` 指向 `dist/`。`run_worker_first` 让 `/api/*` 优先进入 Worker，匹配的产品页和图片直接从静态资源返回。以下示例使用目录索引，并从 `dist/404.html` 提供缺页内容。新项目按实际 Wrangler 版本选定并测试 `compatibility_date`。
+
+```jsonc
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "example-b2b-site",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-09-06",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  }
+}
+```
+
+在 Worker 的 `fetch` 入口将 `/api/inquiry` 交给询盘处理器，未知的 `/api/*` 返回 JSON 和 HTTP 404。未匹配的非 API 请求如果进入 Worker，返回 `env.ASSETS.fetch(request)`，让缺页保留 HTML 和 HTTP 404。上线前分别请求深层产品 URL、一个缺页和一个未知 API。[静态资源配置](https://developers.cloudflare.com/workers/static-assets/binding/) · [Worker 路由](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/)
+
+存量 Pages 项目不需强制迁移。Pages Function 默认只服务 API，构建产物中显式生成 `_routes.json`，把静态文件排除在 Function 调用之外：
 
 典型目标：
 
@@ -118,7 +138,7 @@ Pages Function 默认只服务 API。构建产物中显式生成 `_routes.json`�
 }
 ```
 
-不要让全站静态请求无理由进入 Function，也不要用 Function 为每个产品页动态拼 HTML，从而破坏极速静态方案。
+不要让全站静态请求无理由进入 Worker/Function，也不要用它为每个产品页动态拼 HTML，从而破坏极速静态方案。
 
 ## 8. 确定性检查
 
@@ -139,7 +159,7 @@ node /path/to/b2b-fast-builder/scripts/validate-static-output.mjs \
 - sitemap 使用绝对 URL，只包含可索引页的 canonical。
 - `noindex` 页不进 sitemap，sitemap 也不得引用没有静态 HTML 的网址。
 
-验证脚本必须成为项目 `quality` 命令和 Cloudflare Pages Build command 的一部分，不能只在交接时手动运行。详见 [自动化质量闸门](automated-quality-gate.md)。
+验证脚本必须成为项目 `quality` 命令和 Cloudflare 部署命令的前置条件，不能只在交接时手动运行。详见 [自动化质量闸门](automated-quality-gate.md)。
 
 然后抽查源响应：
 

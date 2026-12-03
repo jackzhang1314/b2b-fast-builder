@@ -1,6 +1,6 @@
 # Cloudflare 运行与部署
 
-用于 Cloudflare Pages、Pages Functions、D1、Resend、Turnstile、R2、Wrangler、域名和自动部署。Cloudflare 与 Resend 的命令、限制、权限和计费会变化；执行前检索当前官方文档，可用时按需调用 `$cloudflare`。没有该 Skill 时仍按本文和官方资料执行，不因缺少其他 Skill 阻塞，也不凭本文猜最新参数。
+用于 Cloudflare Workers Static Assets、Pages、D1、Resend、Turnstile、R2、Wrangler、域名和自动部署。Cloudflare 与 Resend 的命令、限制、权限和计费会变化；执行前检索当前官方文档，可用时按需调用 `$cloudflare`。没有该 Skill 时仍按本文和官方资料执行，不因缺少其他 Skill 阻塞，也不凭本文猜最新参数。
 
 第一次配置客户账号、迁移 Nameserver、验证 Resend 发信域名或创建 API Key 时，先读 [账号与域名接入](account-and-domain-onboarding.md)。
 
@@ -11,11 +11,12 @@
 ```text
 React 静态预生成 HTML/CSS/JS
         ↓
-Cloudflare Pages
+Cloudflare Workers Static Assets（新项目）
+或 Cloudflare Pages（存量项目）
 
 访客提交询盘
         ↓
-/api/inquiry Pages Function
+/api/inquiry Worker 或 Pages Function
         ↓
 Turnstile 与字段校验
         ↓
@@ -70,12 +71,12 @@ npx wrangler whoami
 → 规范文件名与 alt
 → 放入 public/assets 或框架约定目录
 → build
-→ 随 Pages 部署
+→ 随已选 Cloudflare 适配器部署
 ```
 
 要求：
 
-- 单文件和总文件数必须低于当前 Pages 计划限制。
+- 单文件和总文件数必须低于当前选中 Cloudflare 适配器的计划限制。
 - 首屏图与列表缩略图使用适合实际展示尺寸的版本。
 - 文件名稳定、可读且避免碰撞。
 - 不把原始超大摄影文件、视频或大型 PDF 塞进静态部署包。
@@ -176,39 +177,29 @@ ON inquiries(email_status, retry_count);
 - 直接打开感谢页、刷新、后退再前进或重复回放同一询盘，不应再次计为新转化。
 - 如果客户只配置“访问该 URL 即转化”的基础规则，也要说明它无法可靠排除手动访问和刷新；生产方案优先使用成功标记与唯一 ID 去重。
 
-## 8. Pages 部署
+## 8. 部署适配器
 
-部署不得直接绕过项目质量闸门。代表性流程：
+先读取现有站点契约、Wrangler 配置及目标账号中的资源。生成新站使用 Workers Static Assets，有 Pages 项目或既有 `cloudflare-pages` 契约时继续使用原项目和 D1 绑定。
 
-```bash
-npm run quality
+### A. Workers Static Assets（新项目默认）
 
-npx wrangler pages project create "$PAGES_PROJECT_NAME"
-npx wrangler d1 create "$D1_DATABASE_NAME"
-npx wrangler d1 migrations apply "$D1_DATABASE_NAME" --remote
-npx wrangler pages deploy dist --project-name "$PAGES_PROJECT_NAME"
-```
+使用[静态路由配置](static-seo-contract.md)，将 `main` 指向实际 Worker 入口、`assets.directory` 指向 `./dist`。为询盘处理器在 `d1_databases` 配置它实际读取的绑定名称和数据库 ID。只有客户项目尚无 D1 时才创建数据库，取得 ID 后写入配置并向目标库应用项目迁移。
 
-`quality` 必须串行执行 typecheck、lint、可用测试、build 和带 route manifest 的静态 SEO 验证。任一步返回非零退出码，部署必须停止。
+在对应 Worker 环境保存 `RESEND_API_KEY` 和 `TURNSTILE_SECRET_KEY`。开发时用本地绑定测试，发布时运行项目的 `npm run deploy`，该命令须先通过 `quality` 再执行 `wrangler deploy`。使用 Workers Builds 时可将 Build command 设为 `npm run quality`，Deploy command 设为 `npx wrangler deploy`。[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) · [Worker Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
 
-使用 Cloudflare Pages Git 集成时：
+### B. Pages（存量项目）
 
-- Build command：`npm run quality`
-- Build output directory：`dist`
+保留现有 Pages 项目名、`functions/` 和 `_routes.json`。Git 集成的 Build command 使用 `npm run quality`，输出目录为 `dist`。直接上传时，项目发布命令先通过同一检查，再运行 `wrangler pages deploy dist --project-name "$PAGES_PROJECT_NAME"`。复用客户当前的 D1 和 Pages 环境绑定。[Pages Functions 路由](https://developers.cloudflare.com/pages/functions/routing/) · [Pages 迁移说明](https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/)
 
-不要把 Build command 只设成 `vite build`；那样只能证明资源成功编译，不能证明每个网址存在独立 HTML。Cloudflare 会根据 Build command 退出码决定构建成功或失败，因此质量闸门不得吞掉错误。
+Resend Key、Turnstile Secret 写入目标 Worker 或 Pages 的加密 Secret；普通收件地址和已确认的非敏感设置可放 Wrangler 配置。部署前核对 preview 与 production 所需配置名称，实际使用的数据库、收件地址及 Secret 按环境隔离，禁止测试误发生产客户。修改 Secret/Binding 后重新部署，不能只看控制台已保存就认为旧部署生效。
 
-项目已存在时复用，不重复创建。命令名称、参数和输出解析以当前官方文档为准。
-
-Resend Key、Turnstile Secret 通过 Pages Secret 写入；普通收件地址和已确认的非敏感设置可放 Wrangler 配置。部署前核对 preview 与 production 所需配置名称，实际使用的数据库、收件地址及 Secret 按环境隔离，禁止测试误发生产客户。修改 Secret/Binding 后重新部署，不能只看控制台已保存就认为旧部署生效。
-
-Turnstile 由 Agent 在已授权账户创建/复用，核对正式主机名和测试主机名；公开 Site Key 可进前端，私有 Secret 只进 Pages Secret。不在正式网站使用测试密钥，未接通时不静默关闭反垃圾校验。
+Turnstile 由 Agent 在已授权账户创建/复用，核对正式主机名和测试主机名；公开 Site Key 可进前端，私有 Secret 只进目标 Worker 或 Pages Secret。不在正式网站使用测试密钥，未接通时不静默关闭反垃圾校验。
 
 ## 9. Agent 自动化边界
 
 取得授权后，Agent 可以自动：
 
-- 创建/复用 Pages、D1 和可选 R2。
+- 创建/复用 Worker 或 Pages、D1 和可选 R2。
 - 执行 migration、上传媒体、写配置和 Secret。
 - 构建、部署、查询 D1 和运行 smoke。
 - 通过 API 配置已授权域名资源。

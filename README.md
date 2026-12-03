@@ -36,11 +36,11 @@
 |---|---|---|
 | 页面建设 | 复用 React 组件、内容结构与建站流程 | 同类页面不必每次从头开发 |
 | 内容更新 | Agent 修改资料并重新发布 | 不必逐站搭建和维护 CMS |
-| 网页访问 | 提前生成静态 HTML，交给 Cloudflare Pages | 普通产品浏览不必每次运行服务端页面渲染 |
+| 网页访问 | 每个网址预先生成 HTML，新站由 Workers Static Assets 托管 | 产品页和静态资源可以直接返回给访客 |
 | 询盘接收 | D1 保存记录，Resend 发邮件 | 可以从现有免费额度起步 |
 | 产品图片 | 默认随站发布，需要共享时再用 R2 | 普通项目不用先配置独立图片服务 |
 
-Cloudflare Pages 对不触发 Functions 的静态资源请求免费；询盘接口另计额度。D1 和 Resend 也提供免费方案。[Pages 计费](https://developers.cloudflare.com/pages/functions/pricing/)、[D1 计费](https://developers.cloudflare.com/d1/platform/pricing/)、[Resend 计费](https://resend.com/pricing)
+Workers Static Assets 直接返回静态文件的请求免费、不限次数。询盘运行 Worker 时按 Workers 请求计量，D1 和 Resend 各有自己的额度。[静态资源计费](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) · [Pages Functions 计费](https://developers.cloudflare.com/pages/functions/pricing/) · [D1 计费](https://developers.cloudflare.com/d1/platform/pricing/) · [Resend 计费](https://resend.com/pricing)
 
 **在免费额度覆盖的范围内，核心托管、询盘存档和邮件通知可以不产生服务费。** 域名、AI 工具、内容审核和超额用量仍需预算，所以这是一套低成本方案，不是无限网站永久零成本。
 
@@ -49,6 +49,7 @@ Cloudflare Pages 对不触发 Functions 的静态资源请求免费；询盘接�
 
 截至 2026-09-05：
 
+- 使用 Workers Static Assets 时，按当前套餐核对每个版本的静态文件数量、单文件大小和 Worker 运行额度。[静态资源限制](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)
 - Pages 每账号有 100 个项目的限制，免费方案提供每月 500 次构建；文件数量、大小也有限制，不等于无限站点。[Pages 限制](https://developers.cloudflare.com/pages/platform/limits/)
 - Pages Functions 与 Workers Free 共用每日 100,000 次请求额度，不是每个站各送一份。[Functions 计费](https://developers.cloudflare.com/pages/functions/pricing/)
 - D1 免费方案每账号最多 10 个数据库，每库最大 500 MB、总计 5 GB，并有读写限制。如果每站独立建库，要把数据库数量一起纳入预算；达到限制可能导致写入失败。[D1 限制](https://developers.cloudflare.com/d1/platform/limits/)、[D1 计费](https://developers.cloudflare.com/d1/platform/pricing/)
@@ -169,11 +170,11 @@ Skill 指导 Agent 根据关键词、修饰词和采购意图安排导航、分�
 
 - 页面：Vite + React + TypeScript，构建时为每个重要网址生成完整 HTML，默认不用 Next.js。
 - 样式：Tailwind CSS v4、统一语义 Token，按需使用 shadcn；以真实产品和采购信息为设计中心。
-- 托管与询盘：Cloudflare Pages + Pages Functions + Turnstile + D1 + Resend。
+- 新站使用 Workers Static Assets。产品页直接读取 `dist/`，询盘由 Worker 验证 Turnstile 并写入 D1，再用 Resend 通知业务邮箱。存量 Pages 站使用原有的 Pages Functions。
 - 可选增强：R2 共享媒体、Tidio 即时聊天。
 - 更新：修改内容源文件，检查、重建并部署；静态前端可迁移，数据库与邮件集成迁移需要适配。
 
-当前 Skill 使用 Pages；Cloudflare 已提供面向更大规模的其他托管路线，本仓库没有因此自动切换架构。超出项目限制时须另行选型。
+Cloudflare 推荐新项目使用 Workers Static Assets，后续新功能和优化重点在 Workers。已有 Pages 项目继续受支持，维护这类站点时沿用现有部署。[Cloudflare 官方建议](https://developers.cloudflare.com/workers/best-practices/#use-workers-static-assets-for-new-projects)
 
 实施入口与参考：
 

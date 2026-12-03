@@ -140,8 +140,10 @@ emailDelivery:
   replyToUsesValidatedVisitorEmail: true
 
 deployment:
-  provider: "cloudflare-pages"
-  projectName: "待确认"
+  provider: "cloudflare-workers-static-assets" # cloudflare-workers-static-assets | cloudflare-pages
+  adapterDecision: "new-project-default" # new-project-default | preserve-existing-pages
+  workerName: null # Workers 项目按实际名称填写
+  projectName: "待确认" # 现有 Pages 项目保留原项目名
   productionDomain: "待确认"
   buildCommand: "npm run quality"
   outputDirectory: "./dist"
